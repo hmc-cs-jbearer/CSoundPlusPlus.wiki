@@ -1,3 +1,8 @@
+This document describes the language design and motivation from a high-level
+point of view, and is kept as a record of the origin of the language. For a
+more detailed description of the language, which will be updated as the
+implementation progresses, see the [[language documentation|Documentation]].
+
 # Project description
 
 CSound++ is for anyone who wants to turn their personal computer into an easy-

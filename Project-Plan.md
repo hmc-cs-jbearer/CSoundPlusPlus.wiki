@@ -26,42 +26,106 @@ with CSound, thereby eliminating a large part of the backend of the
 implementation. Using a compiler as opposed to an internal DSL in CSound is
 necessary because of the syntactic rigidities of CSound.
 
-The following implementation plan includes 4 weeks which are primarily
-dedicated to design activities: the first two weeks focus on high-level design
-including the syntax specification, and the final two weeks focus on language
-features.
+The [[tutorial|Tutorial]] details all of the features that I currently plan to
+implement. Here, I give a three-phase plan for implementing these features.
+Each phase will require implementing new features from the top of the stack
+(the parser) to the bottom (the translator). The choice of features in each
+phase is designed to minimize the time to a prototype and a minimum viable
+product, and features added in phase 3 should be considered stretch goals.
 
-The middle two weeks focus on building up the backend of the language. One week
-is allotted for understanding the techniques for dealing with MIDI data in
-CSound, which I know to be a potential tricky area. The second backend week is
-dedicated to writing the backend of the compiler, which will be a function from
-abstract syntax (specified in week 2) to CSound code.
+The following describes each phase with a target date of completion, a list of
+features to be included in that phase, and a grammar describing the changes to
+the language with each phase.
 
-| Week  | Deliverable                                        |
-| ----- | -------------------------------------------------  |
-| 10/31 | Design, plan, and example programs in CSound       |
-| 11/07 | Concrete syntax, abstract syntax, and parser       |
-| 11/14 | CSound system: MIDI interface                      |
-| 11/21 | CSound system: Code generation                     |
-| 11/28 | Features: frequency modulation and compression     |
-| 12/05 | Features: amplitude modulation, EQ, and distortion |
+### Phase 1 (November 20)
 
-Stretch goal: physical modeling (this will be very difficult to implement).
+* Top level constant declarations
+* Top level unparameterized sources and effects
+* Built-in FM source
+* Built-in compressor effect
+
+```
+<program> := <statement>*
+
+<statement> := <declaration> | <instrument>
+
+<declaration> := <ident> = <ident>
+               | <ident> = <number>
+               | <ident> = <chain>
+
+<instrument> := instr( <channels> ) = <chain>
+
+<channels> := <ident>
+            | <number>
+            | <ident>, <channels>
+            | <number>, <channels>
+
+<chain> := { <component>* }
+
+<component> := <ident>
+```
+
+The identifiers `fm` and `compress` are built in, and can be used like so:
+```
+fm(amplitude, frequency, index)     // This is a source
+compress(threshold, ratio)          // This is an effect
+```
+
+### Phase 2 (November 27)
+
+* Parameterized sources and effects
+* Arithmetic
+
+```
+<declaration> := <ident> = <expr>
+               | <ident>( <ident>* ) = <chain>
+
+<component> := <ident>( <params> )
+
+<params> := <ident>
+          | <number>
+          | <expr>
+          | <ident>, <params>
+          | <number>, <params>
+          | <expr>, <params>
+
+<expr> := <expr> + <term>
+        | <expr> - <term>
+        | <term>
+
+<term> := <term> * <factor>
+        | <term> / <factor>
+        | <factor>
+
+<factor> := <ident> | <number> | ( <expr> ) | <factor> ^ <factor>
+```
+
+### Phase 3 (December 4)
+
+* Multiplexers
+* Built-in average and side-chain compression multiplexers
+* Built-in channel source
+
+```
+<declaration> := <ident> = <mux>
+               | <ident>( <ident>* ) = <mux>
+
+<component> := <mux>
+
+<mux> := <chain>* <ident>
+       | <chain>* <ident>( <params> )
+```
 
 ## Contingency plan
 
 The most likely source of trouble is the CSound stuff. It is possible that I
-will run into implementation difficulties that take more than the 2 allotted
-weeks to sort out. I've tried to be generous by setting aside 2 contiguous
-weeks for this process, so hopefully this won't happen. However, even if it
-does, I will have a (featureless) prototype of the language when the backend is
-finished. That means whatever time _is_ remaining can still be used to
-implement features, and I can sacrifice some of the listed features for a
-minimum viable product.
-
-On that note, the number of features I've listed in the last two weeks is
-rather ambitious. This is intentional; I should not run out of work to do. If I
-can't finish all of the features, it will be okay to sacrifice some as long as
-I have one source and one effect. For this reason, the first feature week is
-dedicated to frequency modulation (a type of source) and compression (a type of
-effect).
+will run into implementation difficulties that take a while to sort out.
+However, the plan detailed above is designed so that it's not the end of the
+world if I miss a deadline. For demo purposes, and as long as I have a solid
+design on paper for the language as a whole, the only phase that absolutely
+must be implemented is phase 1. This should be more than doable even if I run
+into implementation problems. Phase 2 would be very nice to have done for the
+demo, but phase 3 is not strictly necessary for a prototype, and so the
+implementation of phase 2 could roll over into phase 3's alloted time if
+necessary. In addition to all of that, I've left the last week before demos
+free in case of last minute unforeseen problems.
