@@ -35,9 +35,10 @@ product, and features added in phase 3 should be considered stretch goals.
 
 The following describes each phase with a target date of completion, a list of
 features to be included in that phase, and a grammar describing the changes to
-the language with each phase.
+the language with each phase. The inclusive grammar for the completed language
+can be found [[here|Grammar]].
 
-### Phase 1 (November 20)
+### <a name="phase1"></a> Phase 1 (November 20)
 
 * Top level constant declarations
 * Top level unparameterized sources and effects
