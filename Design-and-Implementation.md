@@ -121,7 +121,9 @@ compared to VST, I plan to stick with the CSound implementation of CSound++.
 
 A very simple type of instrument that one my write in CSound++ is one that has
 a single source and a single effect. For example,
+
 [[FM-Example.png|alt="fm"]]
+
 This program creates one instrument, which is triggered by MIDI events on
 channel 1. It uses frequency modulation to generate an audio signal, which is
 then passed through a compressor effect, and finally to the channel 1 output.
@@ -131,7 +133,9 @@ computers DAC, depending on the options specified when running the program.
 A more complicated example is the following, which is
 [[described in detail|Tutorial#putting-it-all-together-sidechain-compression]]
 in the tutorial.
+
 [[Sidechain-Example.png|alt="sidechain"]]
+
 Here, we have created two instruments, a kick drum and a bass. The kick
 responds to MIDI events on channel 1 and outputs to channel 1 out. The bass is
 more interesting. To let the kick cut through the mix a little better, we want
