@@ -107,11 +107,10 @@ somewhat portable, and second, plug-ins that integrate with existing DAWs
 provide an obvious advantage for musicians already familiar with a DAW.
 
 However, VST is not perfect. For one thing, it [requires separate
-installations for Windows, Mac OS X and Linux](https://en.wikipedia.org/wiki/
-Virtual_Studio_Technology#VST_plugin_standard). For another, it requires the
-developer to learn a general purpose programming language, such as [C++ or
-Java](https://en.wikipedia.org/wiki/Virtual_Studio_Technology#
-Programming_language).
+installations for Windows, Mac OS X and Linux](
+https://en.wikipedia.org/wiki/Virtual_Studio_Technology#VST_plugin_standard).
+For another, it requires the developer to learn a general purpose programming language, such as [C++ or Java](
+https://en.wikipedia.org/wiki/Virtual_Studio_Technology#Programming_languages).
 
 I think there is an interesting potential for an alternative CSound++ implementation which can use CSound++ code to create a VST plug-in, rather than a CSound orchestra. This is something I would like to explore in the
 future. However, for this class, based on my relative familiarity with CSound
