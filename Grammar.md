@@ -8,21 +8,22 @@ few months.
 ```
 <program> := <statement>*
 
-<statement> := <declaration> | <instrument>
+<statement> := <assignment> | <instrument>
 
-<declaration> := <ident> = <ident>
-               | <ident> = <expr>
-               | <ident> = <chain>
-               | <ident>( <ident>* ) = <chain>
-               | <ident> = <mux>
-               | <ident>( <ident>* ) = <mux>
+<assignment> := <ident> = <expr>
+              | <ident>( <ident>* ) = <expr>
 
-<instrument> := instr( <channels> ) = <chain>
+<instrument> := instr( <channels> ) = <expr>
 
 <channels> := <ident>
             | <number>
             | <ident>, <channels>
             | <number>, <channels>
+
+<expr> := | <ident>
+          | <arith_expr>
+          | <chain>
+          | <mux>
 
 <chain> := { <component>* }
 
@@ -40,13 +41,13 @@ few months.
           | <number>, <params>
           | <expr>, <params>
 
-<expr> := <expr> + <term>
-        | <expr> - <term>
+<arith_expr> := <arith_expr> + <term>
+        | <arith_expr> - <term>
         | <term>
 
 <term> := <term> * <factor>
         | <term> / <factor>
         | <factor>
 
-<factor> := <ident> | <number> | ( <expr> ) | <factor> ^ <factor>
+<factor> := <ident> | <number> | ( <arith_expr> ) | <factor> ^ <factor>
 ```
