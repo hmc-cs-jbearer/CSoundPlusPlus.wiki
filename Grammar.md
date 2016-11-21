@@ -15,39 +15,27 @@ few months.
 
 <instrument> := instr( <channels> ) = <expr>
 
-<channels> := <ident>
-            | <number>
-            | <ident>, <channels>
-            | <number>, <channels>
+<channels> := <expr>, <channels>
+            | <expr>
 
-<expr> := | <ident>
-          | <arith_expr>
-          | <chain>
-          | <mux>
+<expr> := | <chain>
+          | <chain>* <ident>
+          | <chain>* <ident> ( <params> )
+          | <expr> + <term>
+          | <expr> - <term>
+          | <term>
 
-<chain> := { <component>* }
+<chain> := { <expr>* }
 
-<component> := <ident>
-             | <ident>( <params> )
-             | <mux>
-
-<mux> := <chain>* <ident>
-       | <chain>* <ident>( <params> )
-
-<params> := <ident>
-          | <number>
+<params> := <expr>, <params>
           | <expr>
-          | <ident>, <params>
-          | <number>, <params>
-          | <expr>, <params>
-
-<arith_expr> := <arith_expr> + <term>
-        | <arith_expr> - <term>
-        | <term>
 
 <term> := <term> * <factor>
         | <term> / <factor>
         | <factor>
 
-<factor> := <ident> | <number> | ( <arith_expr> ) | <factor> ^ <factor>
+<factor> := ( <expr> )
+          | <ident> ( <params> )
+          | <ident>
+          | <number>
 ```
