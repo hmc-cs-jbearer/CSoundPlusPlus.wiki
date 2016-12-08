@@ -8,34 +8,42 @@ few months.
 ```
 <program> := <statement>*
 
-<statement> := <assignment> | <instrument>
+<statement> := <import> | <assignment> | <instrument>
+
+<import> := import " <filename> "
 
 <assignment> := <ident> = <expr>
-              | <ident>( <ident>* ) = <expr>
+              | <ident>( <empty> | <param_list> ) = <expr>
+
+<params> := <empty> <param_list>
+
+<param_list> := <ident>, <param_list>
+              | <ident>
 
 <instrument> := instr( <channels> ) = <expr>
 
 <channels> := <expr>, <channels>
             | <expr>
 
-<expr> := | <chain>
-          | <chain>* <ident>
-          | <chain>* <ident> ( <params> )
+<expr> := | <block>
+          | parallel <block>
           | <expr> + <term>
           | <expr> - <term>
           | <term>
 
-<chain> := { <expr>* }
-
-<params> := <expr>, <params>
-          | <expr>
+<block> := { <expr>* }
 
 <term> := <term> * <factor>
         | <term> / <factor>
         | <factor>
 
 <factor> := ( <expr> )
-          | <ident> ( <params> )
+          | <ident> ( <args> )
           | <ident>
           | <number>
+
+<args> := <empty> | <arg_list>
+
+<arg_list> := <expr>, <arg_list>
+            | <expr>
 ```
