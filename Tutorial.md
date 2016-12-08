@@ -38,7 +38,7 @@ Every signal source and effect through which your signal passes is called a _com
 components can be thought of as the basic building block of an audio signal chain. Later on in this
 tutorial, we'll see how you can compose many smaller components to create your own custom
 components, which can then in turn be composed to create other components as well as
-[instruments|#instruments].
+[instruments](#instruments).
 
 It would probably be a good idea to familiarize yourself with the [[built-in components|Built-Ins]]
 provided by the language, as you'll be using these to build your own components.
