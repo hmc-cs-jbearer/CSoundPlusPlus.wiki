@@ -12,285 +12,232 @@ experience.
 Take a few minutes to read this tutorial and you'll be making great digital
 music in no time!
 
+## Contents
+
+* [Components: the building blocks of music](#components)
+* [Types of components: inputs and outputs](#types-of-components)
+* [Chains: one component at a time](#chains)
+* [Parallel blocks: all the components at once](#parallel-blocks)
+* [Nesting: putting chains and parallel blocks together](#nesting)
+* [Parameters: customize your components](#parameters)
+* [Instruments: where sound comes from](#instruments)
+* [The `channel` source: get some feedback](#the-channel-source)
+* [Best practices: constants and functions](#constants-and-functions)
+* [Best practices: comments](#comments)
+* [Packages and imports: sharing your designs](#packages-and-imports)
+* [Putting it all together: sidechain compression](#putting-it-all-together)
+
+## Components
+
+CSound++ is all about generating and manipulating audio signals. Any digital instrument must start
+by generating an audio signal from scratch. That signal can then be directed through any number of
+effects until you have the sound you want. This is just like recording a track and then adding
+effects to it in a DAW.
+
+Every signal source and effect through which your signal passes is called a _component_, and so
+components can be thought of as the basic building block of an audio signal chain. Later on in this
+tutorial, we'll see how you can compose many smaller components to create your own custom
+components, which can then in turn be composed to create other components as well as
+[instruments|#instruments].
+
+It would probably be a good idea to familiarize yourself with the [[built-in components|Built-Ins]]
+provided by the language, as you'll be using these to build your own components.
+
+## Types of Components
+
+Components can be classified into _types_ based on how many input and output signals they accept.
+For example, the built-in component `sine`, which generates a sine wave, has no inputs and one
+output. Another built-in, `fm`, also has no inputs and one output. So we would say that `sine` and
+`fm` (as well as others) belong to the same type.
+
+Likewise, the built-in `average` can take two input signals and produce a single output by combining
+its inputs. Since `average` has two inputs, it belongs to a different type than `sine` and `fm`.
+Another member of the two-input-one-output type is `compress`, which we will discuss later in this
+tutorial.
+
+We have a special name for the type of component with no inputs and one output &mdash; the type
+of which `sine` and `fm` are members. We call these components _sources_, since they act as a source
+for generating a signal from scratch. Sources get this special name because of their importance in
+creating [instruments](#instruments), which will be discussed later on in the tutorial.
+
+For more discussion about the CSound++ type system, see [[here|Types]].
+
 ## Chains
 
-CSound++ is all about generating and manipulating audio signals. Any digital
-instrument must start by generating a signal from scratch. That signal can then
-be directed through any number of effects until you have the sound you want.
-This is just like recording a track and then adding effects to it in a DAW.
-
-Whether creating instruments or effects, the basic unit that you will work with
-in CSound++ is called a _chain_. A chain is a pathway through which an audio
-signal can travel, and it consists of one or more _components_, listed in the
-order that the audio signal will travel. You can define a chain like this:
+Now that you understand components and their types, let's look at how you can go about creating your
+own components. CSound++ provides two ways to create new components. The first involves creating a
+_chain_. A chain is simply a series of components through which an audio signal (or multiple
+signals) can pass in order. You can define a chain like this:
 ```
-{
-    sine(440)
+my_chain = {
+    sine(1, 440)
     compress(40, 3)
 }
 ```
-This simple chain generates a sine wave at 440 Hz and then passes it through
-the built-in `compress` effect.
+This defines a simple component called `my_chain`, which generates a sine wave with maximum
+amplitude and a frequency of 440 Hz and then passes it through the built-in `compress` effect. Don't
+worry about the utility of this particular chain right now; we're just using it as a simple example.
 
-When you are creating chains, you will often want to give them a name so that
-you can refer to them in other parts of the program. You can do this quite
-easily:
+In case it's not yet clear how chains work, we'll describe what happens when `my_chain` is used to
+process an audio signal:
+
+* The first subcomponent in `my_chain` is `sine`, which takes no inputs. Therefore, `my_chain` will
+take no input signals. Instead, it will generate a signal using `sine`.
+* The output of `sine` becomes the input of the next subcomponent, `compress`. Compress processes
+that signal and produces one output signal.
+* Since there are no components left in the chain, the output of `compress` becomes the final output
+of `my_chain`.
+
+From this description, a few general principles should be clear:
+
+1. The number of inputs which a chain expects is the same as the number of inputs its first
+component expects.
+1. The number of outputs which a chain produces is the same as the number of outputs its last
+component produces.
+1. The number of outputs produced by each component in the chain must be the same as the number of
+inputs expected by the next component in the chain.
+
+Notice that these properties of chains make it easy to figure out the type of any chain you create.
+Remember that the type of a component is determined by the number of inputs and outputs it has.
+Therefore, to determine the type of a chain, figure out the types of its first and last components.
+The type of the whole chain has the same number of inputs as the type of its first component, and
+the same number of outputs as the type of its last component.
+
+Once you've created a chain, you can use it elsewhere in your program to build larger chains or, as
+we'll see later, to define instruments. For example, you might say:
 ```
-simple_chain1 = {
-    compress(40, 3)
-}
-
-// Later in the program:
-simple_chain2 = {
-    sine(440)
-    simple_chain1
+my_chain2 = {
+    my_chain
+    adsr(0.05, 0.01, 0.7, 0.01)
 }
 ```
-Here, `simple_chain2` is equivalent to the unnamed chain we created in the
-first example, because it generates a sine wave and then passes the signal
-through `simple_chain1`, which simply adds the compression effect.
+This creates a component, `my_chain2`, which uses `my_chain` as a source and then adds an `adsr`
+envelope to the signal.
 
-## Sources and Effects
+## Parallel Blocks
 
-In the example above, notice that there is an important distinction between
-`simple_chain1` and `simple_chain2`. The difference is this: `simple_chain1`
-does not produce any audio; it simply takes whatever signal it is given,
-compresses it, and then output the results. A chain like this is called an
-_effect_.
+The second way of creating a component is to use a _parallel block_. These are very similar in
+appearance to chains, differing only in the use of the keyword `parallel`. For example,
+```
+my_parallel = parallel {
+    fm(1, 440, 2, 3)
+    fm(0.7, 880, 3, 4)
+}
+```
+(Don't worry about the arguments to `fm` right now. Just understand that `fm` is a source; that is,
+a component with no inputs and one output, like `sine`. If you're interested in learning more, read
+the [[documentation|Built-Ins#fm-source]].)
 
-`simple_chain2`, by contrast, generates a sound from scratch. We call chains
-like this _sources_.
+One thing you should notice about this example is that it doesn't follow the typing rules we
+established for chains &mdash; if this were a chain, then the first `fm` should have the same number
+of outputs as the second `fm` has inputs. But `fm` has one output and no inputs, so this doesn't
+work as a chain.
 
-It's important to understand this distinction, because sources and effects are
-not interchangeable. You can't use an effect where a source is required,
-because the effect won't produce any audio. Likewise, it wouldn't make sense to
-use a source in place of an effect, because unlike the effect, the source is
-not expecting to receive an input signal.
+Fortunately, it isn't a chain &mdash; it's a parallel! And now we see the big difference between
+chains and parallel blocks &mdash; chains pass a signal through each of their subcomponents in
+order, where the output of one subcomponent becomes the input to the next, and so on. Parallel
+blocks, by contrast, define multiple signal paths, each of which is processed by one of the
+subcomponents _at the same time_. So in this case, each `fm` describes a parallel signal pathway,
+and the overall block has two outputs: one from each path.
 
-In general, any chain which is made up of a source followed by any number of
-effects will be a source, because it is capable of producing audio. An effect
-chain is one made up entirely of effects, so that we can give it an input
-signal which will pass through each effect in the chain in series.
+To make this crystal clear, we'll look at one more example. This time we'll create a parallel block
+which has two inputs, and which processes them both in parallel.
+```
+my_parallel_effect = parallel {
+    adsr(0.01, 0.05, 0.7, 0.01)
+    hipass(200, 6, 10)
+}
+```
+Again, don't worry much about what `adsr` and `hipass` do. Just realize that they are both
+components which take one input and produce one output. Also, don't worry about how contrived this
+example is. It's just an example!
+
+Here we have two effects in parallel, so the overall effect will take two inputs. The first input
+will be processed by the first subcomponent, `adsr`. The output of `adsr` will be the first output
+of the overall component. The second input will be processed by `hipass`, and the output of that
+will be the second output.
+
+In terms of types, it should be clear that the number of inputs to a parallel block is the sum of
+the inputs of each subcomponent. Likewise, the number of outputs is the sum of the outputs of each
+subcomponent.
+
+## Nesting
+
+Since a chain is made out of components, and a chain _is_ a component, and a parallel block is made
+out of components, and a parallel block _is_ a component... it stands to reason that we can use
+chains as subcomponents of parallel blocks, and vice versa. This is called nesting, and it is a very
+useful technique. Here's an example.
+
+```
+foo = {
+    parallel {
+        sine(1, 440)
+        sine(0.7, 880)
+    }
+    average
+}
+```
+
+This is perhaps our first somewhat practical example. In it, we create a component called `foo`,
+which performs a very simple variation of additive synthesis. We generate, in parallel, two sine
+waves. The first is at the fundamental frequency A4 (440 Hz). The second is at the first harmonic,
+or twice the fundamental frequency.
+
+The output of the parallel component is both sine waves in parallel. Since the overall component is
+a chain, this output becomes the input to the next subcomponent `average`. Fortunately, `average` is
+perfectly happy to accept to inputs. It takes the two sine waves and, well, averages them, to get a
+single output.
+
+The whole component `foo` then is a source. It has no inputs, since its first subcomponent, the
+parallel block, had no inputs. And it has one output, since `average` has one output. This example
+should start to give you an idea of how you can combine chains and parallel blocks to create
+interesting and complex components.
 
 ## Instruments
 
-So now we can define chains, which can be used to create and process audio
-signals. But we want a way to instruct these chains to play certain notes at
-certain times, in order to create music. In CSound++, this is accomplished by
-writing a MIDI score, and mapping each MIDI channel to a special source called
-an _instrument_. This is perhaps best illustrated by example:
+So now we can define components, which can be used to create and process audio signals. But we want
+a way to instruct these components to play certain notes at certain times, in order to create music.
+In CSound++, this is accomplished by writing a MIDI score, and mapping each MIDI channel to a
+special source called an _instrument_. This is perhaps best illustrated by example:
 ```
 instr(1) = {
-    sine(frequency)
+    sine(amp, freq)
 }
 ```
-That should look pretty familiar; the syntax for declaring an instrument is
-almost exactly the same as the syntax we saw earlier for declaring a named
-source chain. The only difference is that instead of giving the instrument a
-name, we assign it to `instr(1)`. This tells CSound++ that we are defining an
-instrument, and that it should play the notes specified on channel 1 of our
+That should look pretty familiar; the syntax for declaring an instrument is almost exactly the same
+as the syntax we saw earlier for declaring a chain or a parallel block. The only difference is that
+instead of giving the instrument a name, we assign the component to `instr(1)`. This tells CSound++
+that we are defining an instrument, and that it should play the notes specified on channel 1 of our
 MIDI score.
 
-We could have used any channel number between 1 and 16 for our instrument. In
-fact, we could even list multiple channels &mdash; say we have two parts in
-our score, on channels 1 and 2. But even though these are written as different
-parts, we want to play them on the same virtual instrument. Rather than define
-our instrument twice, with `instr(1) = ...` and `instr(2) = ...`, we can just
+We could have used any channel number between 1 and 16 for our instrument. In fact, we could even
+list multiple channels &mdash; say we have two parts in our score, on channels 1 and 2. But even
+though these are written as different parts, we want to play them on the same virtual instrument.
+Rather than define our instrument twice, with `instr(1) = ...` and `instr(2) = ...`, we can just
 write `instr(1, 2) = ...`.
 
-As we saw, the right hand side of the instrument declaration is a chain, just
-like we were using earlier. Now it's important to remember the distinction
-between source chains and effect chains, because the instrument's job is to
-produce sound &mdash; the chain assigned to each instrument must be a source
-chain; anything else is an error.
+As we saw, the right hand side of the instrument declaration is a chain, just like we were using
+earlier. In particular, it is a source: a chain with no inputs and one output. Instruments in
+CSound++ are required to belong to the chain type, since, after all, they must end up generating a
+sound somehow.
 
-The last curious bit of this example is the reference to `frequency`. Where did
-that come from? Well, since instruments are reading their parts from a MIDI
-file, they have access to all of the data provided by the MIDI protocol. The
-[constant](#constants) `frequency` then just represents the frequency in Hz of the note that
-this instrument is supposed to be playing. You can also use other MIDI
-parameters like `velocity` in the same way.
-
-## Parameters
-
-You don't always want to hardcode the behavior of your chains. For example, say
-we have the following setup:
-```
-my_compressor = {
-    compress(40, 3)
-}
-
-instr(1) = {
-    sine(frequency)
-    my_compressor
-}
-```
-And suppose now we want to add another instrument, which has a compression
-threshold of 60dB instead of 40dB. We'd have to write:
-```
-my_compressor60 = {
-    compress(60, 3)
-}
-
-instr(2) = {
-    sine(frequency)
-    my_compressor60
-}
-```
-
-This seems redundant: the code for `my_compressor60` is almost identical to the
-code for `my_compressor`; only one number is different. Wouldn't it be nice if
-we could just write one compressor, and let each instrument tell it which
-threshold to use? Behold:
-```
-my_compressor(threshold, ratio) = {
-    compress(threshold, ratio)
-}
-
-instr(1) = {
-    sine(frequency)
-    my_compressor(40, 3)
-}
-
-instr(2) = {
-    sine(frequency)
-    my_compressor(60, 3)
-}
-```
-
-Obviously, this example is contrived and not very interesting, since all
-`my_compressor` does with its parameters is pass them on to the built-in
-`compress` effect. However, as you start writing more complicated custom
-instruments, you'll find yourself using this feature quite a bit.
-
-## <a name="constants"></a> Constants
-
-Now imagine that you have some parameter which really is supposed to be the
-same for every use of a chain. You could hardcode this parameter, like so:
-```
-compress_3(threshold) = {
-    compress(threshold, 3)
-}
-```
-This is fine enough, but it's not ideal. For one thing, it's a bit hard to read. It's not obvious at a glance that the number 3 in this context is supposed to represent a compression ratio. In addition, suppose as we're tweaking our instruments we decide that we'd rather have a compression ratio of 2, not 3. We'd have to search through the program to find the code that uses the compression ratio, which is tedious.
-
-_Constants_ can solve both of these problems. A constant is just a way to let a
-descriptive name, like `ratio`, stand for a number, like 3. We've already
-seen some examples of constants. The parameter `threshold` in the code above is
-a name which stands a number, in particular, the number which is passed to
-`compress_3` by whoever uses it. The MIDI parameters `frequency` and `velocity`
-are also constants.
-
-In our latest example, we would like to declare the compression ratio
-prominently at the top of the file, so we always know where it is, and any code
-that uses it becomes more readable. We can do this quite simply:
-```
-ratio = 3
-
-compress_n(threshold) = {
-    compress(threshold, ratio)
-}
-```
-
-## Comments
-
-Speaking of readability, we should briefly describe CSound++'s comments.
-Two types of comments are supported. Inline comments last from a `//` to the
-end of the line:
-```
-not_a_comment = 1 // Comment until the end of line
-```
-
-Block comments are enclosed by `/*` and `*/`, and can span multiple lines:
-```
-/*
-    Comment spanning multiple lines.
-*/
-```
-
-## Multiplexers
-
-So far, we have only dealt with linear signal paths. That is, a signal
-originates at a source, and then passes through one effect at a time until it
-reaches the output. Further, each effect has exactly one input and one output.
-
-A _multiplexer_ is an advanced feature that lets us break out of line. It works
-sort of like an effect, but it has two or more inputs which it combines into a
-single output. Soon, we'll describe how you can create your own multiplexers
-just like you create your own sources and effects. But first, to clear up any
-confusion, let's look at an example of how you might _use_ a multiplexer.
-```
-instr(1) = {
-    {
-        sine(frequency)
-    }
-    {
-        sine(2 * frequency)
-    }
-    average
-}
-```
-The multiplexer in this example is `average`, which is built in to CSound++ and
-is perhaps the simplest example of a multiplexer. It takes any number of audio
-signals as inputs and outputs the average of its input signals. To use
-`average`, we list all of the chains we would like to use for inputs, and then
-we call `average` like we would any other effect.
-
-Now let's look at how we might write our own `average` multiplexer. (Like all
-of our examples so far, this is rather contrived and relies heavily on the
-built in functionality to illustrate the syntax for defining a multiplexer. You
-can imagine how you could use the same pattern to define more complicated
-custom multiplexers.)
-```
-my_average = {
-    {}
-    {}
-    average
-}
-```
-That looks pretty confusing, so let's unpack what's going on here. First note
-that if you squint, the definition of `my_average` looks just like the
-definition of any other chain &mdash; we have a name, an equals sign, and a
-definition enclosed by curly braces.
-
-OK, so far so good, but what's this weirdness inside the curly braces? Well,
-the pair of empty `{}`s is simply defining two trivial chains; all they do is
-pass their inputs through unchanged. Since neither of the `{}` chains produces
-any audio on its own, these chains are both effects. That means in order for
-`my_average` to work, we would need to connect it to two incoming signals.
-That's all a multiplexer is: a chain containing two or more parallel effects
-chains, each waiting for an input. Notice that any multiplexer you define will
-have to rely on a simpler multiplexer to combine its input chains into a single
-output. That lower-level multiplexer could be a built-in, or it could be
-another custom multiplexer you've define, which in turn uses another, and
-another, until you finally reach a built-in.
-
-Of course, you would almost never see such a trivial example as the one above,
-with its pointlessly empty effects chains. Let's look at a _slightly_ less
-contrived multiplexer:
-```
-funny_average = {
-    {
-        compress(threshold, ratio)
-    }
-    {
-        reverb
-    }
-    average
-}
-```
-This is much closer to the way you would actually define a multiplexer. It
-expects two input signals. It applies compression to the first and reverb to
-the second, and then averages the results &mdash; that is, the compressed and
-reverberated signals &mdash; to produce its output.
+The last curious bit of this example is the reference to `amp` and `freq`. Where did they come from?
+Well, since instruments are reading their parts from a MIDI file, they have access to all of the
+data provided by the MIDI protocol. The [constant](#constants-and-functions) `freq` just represents
+the frequency in Hz of the note that this instrument is supposed to be playing. Similarly, `amp`
+represents the amplitude of the note, on a scale from 0 to 1, with 0 being silent and 1 being as
+loud as possible.
 
 ## The `channel` source
 
-CSound++ has (read: will have) many built-in sources, including some of the
-most common digital music generation techniques like frequency modulation,
-additive synthesis, physical modeling, and so on. One built-in source which you
-will not see in any digital music textbook, and which therefore deserves
-attention here, is `channel`.
+_(Note: this has not yet been implemented, but is coming soon.)_
+
+CSound++ has (or will have) many built-in sources, including some of the most common digital music
+generation techniques like frequency modulation, additive synthesis, physical modeling, and so on.
+One built-in source which you will not see in any digital music textbook is `channel`. This is
+covered in the [[built-in components documentation|Built-Ins#channel-source]], but it gets its own
+section here as well, because it behaves a bit differently than other built-in components, and has
+some additional constraints.
 
 The `channel` source allows you to create a kind of feedback loop in your
 program, by using the output of one of the 16 MIDI channels as a source
@@ -305,7 +252,7 @@ instr(sine_channel) = {
 
 instr(verb_channel) = {
     channel(sine_channel)
-    reverb
+    reverb // Reverb is also unimplemented, but will eventually be included as a built-in
 }
 ```
 This example implements a common-enough technique in music production. We have
@@ -326,16 +273,159 @@ score, since we're just going to ignore the score anyways. In fact, this is how
 this technique should be implemented. Below, we'll see a different technique
 that uses the `channel` source as well as the score for both channels.
 
-Also, as an aside, note how we've used constants to make this code both
-readable and modular. Rather than hard code the channel numbers in the `instr`
-declarations, we've defined them as constants at the top of the file. That way,
-it's immediately obvious what we mean when we say `channel(sine_channel)`. In
-addition, if we later decide we want the sine instrument to play what's on
-channel 3, say, then all we have to do is change the definition of
-`sine_channel`. The reverb instrument will then automatically get its input
-from the correct channel.
+When using `channel`, there is one pitfall which, though uncommon, you should be aware of, as it
+doesn't occur with any other component in the language. Suppose we wrote the following program:
+```
+instr(1) = channel(2)
+instr(2) = channel(1)
+```
+What would happen if we ran this program? What should be the output of the first instrument? Well,
+it should be whatever the output of channel 2 is, which is just the output of the first
+instrument....
 
-## Putting it all together: Sidechain Compression
+Uh oh. Seems like we have a problem if two instruments require each other's output to work. For this
+reason, code like the example above will not compile in CSound++; instead, you'll get an error
+message telling you that you have cyclic `channel` sources.
+
+## Parameters
+
+You don't always want to hardcode the behavior of your chains. For example, say
+we have the following setup:
+```
+envelope = {
+    adsr(0.01, 0.05, 0.7, 0.01)
+}
+
+instr(1) = {
+    sine(frequency)
+    envelope
+}
+```
+And suppose now we want to add another instrument, which has a sustain level of 0.5 instead of 0.7.
+We'd have to write:
+```
+envelope2 = {
+    adsr(0.01, 0.05, 0.5, 0.01)
+}
+
+instr(2) = {
+    sine(amp, freq)
+    envelope2
+}
+```
+
+This seems redundant: the code for `envelope2` is almost identical to the code for `envelope`; only
+one number is different. Wouldn't it be nice if we could just write one envelope, and let each
+instrument tell it which level to use? Behold:
+```
+envelope(attack, decay, sustain, release) = {
+    // This is a trivial example, since we just pass the parameters on to the built-in function adsr
+    // But you can imagine doing the same thing in a more complicated scenario.
+    adsr(attack, decay, sustain, release)
+}
+
+instr(1) = {
+    sine(amp, freq)
+    envelope(0.01, 0.05, 0.7, 0.01)
+}
+
+instr(2) = {
+    sine(amp, freq)
+    envelope(0.01, 0.05, 0.5, 0.01)
+}
+```
+
+## Constants and Functions
+
+Now imagine that you have some parameter which really is supposed to be the same for every use of a
+component. You could hardcode this parameter, like so:
+```
+envelope(attack, decay, release) = {
+    adsr(attack, decay, 0.7, release)
+}
+```
+This is fine enough, but it's not ideal. For one thing, it's a bit hard to read. It's not obvious at
+a glance that the number 0.7 in this context is supposed to represent the sustain level. (OK, it's
+a little obvious, but in a nontrivial example it might not be.) In addition, suppose as we're
+tweaking our instruments we decide that we'd rather have a sustain of 0.5, not 0.7. We'd have
+to search through the program to find the code that uses the level, which is tedious.
+
+_Constants_ can solve both of these problems. A constant is just a way to let a descriptive name,
+like `level`, stand for a number, like 3. We've already seen some examples of constants. The
+parameters `attack`, `decay`, and `release` in the code above are names which stand for numbers, in
+particular, the numbers which are passed to `envelope` by whoever uses it. The MIDI parameters
+`freq` and `amp` are also constants.
+
+In our latest example, we would like to declare the sustain level prominently at the top of the
+file, so we always know where it is, and any code that uses it becomes more readable. We can do this
+quite simply:
+```
+level = 0.7
+
+envelope(attack, decay, release) = {
+    adsr(attack, decay, level, release)
+}
+```
+
+Just like components, constants can also be parameterized. A parameterized constant is called a
+function, and it looks like this:
+```
+s(x) = x + 1
+```
+Now `s` refers to the function which takes its argument and adds 1 to it. So `s(0) = 1`, `s(1) = 2`,
+and so one.
+
+## Comments
+
+Speaking of readability, we should briefly describe CSound++'s comments.
+Two types of comments are supported. Inline comments last from a `//` to the
+end of the line:
+```
+not_a_comment = 1 // Comment until the end of line
+```
+
+Block comments are enclosed by `/*` and `*/`, and can span multiple lines:
+```
+/*
+    Comment spanning multiple lines.
+*/
+```
+
+Comments should be used to document your code &mdash; especially if you are writing a package, which
+is meant to be used by other people, every component should have a comment describing what it does.
+You can also use comments to clarify any confusing bits of code that you write (try not to write
+confusing code though!)
+
+## Packages and Imports
+
+_(Note: this is likely to change significantly in the future, as I want to build a more powerful
+package system than what is described here.)_
+
+CSound++ allows you to include code from other files in the programs you write. This is beneficial
+for two reasons:
+
+1. It lets you keep code that you reuse often in one, centralized file. The code can then be used in
+lots of different programs.
+1. It lets you share synths and effects that you develop with other users, by distributing a
+package.
+
+Before we get into writing a package (which is a more advanced use of CSound++) we'll talk about how
+to use one. Suppose you have a CSound++ package residing in `/path/to/package.csp`. Then you import
+the contents of that package in your program by typing `import "/path/to/package.csp"` at the top of
+your file. You can then use any components, functions, and constants defined in the package just as
+you would if you had defined them in your program.
+
+Many of the built-in components we have seen are implemented this way: they are kept in the package
+`standard.csp`, which is implicitly imported at the start of every `CSound++` program.
+
+Now, writing a package. Writing a package is done basically the same way as writing any other
+CSound++ program. It is especially important to keep good documentation and comments in a package,
+because code in a package is likely to be around a long time and to be used by lots of people. The
+only other guideline for package writing is not to include any `instr` definitions. Your package
+should consist solely of components, constants, and functions. Users of the package can then define
+instruments in their programs which use your components.
+
+## Putting it all together
 
 A common technique in music production is sidechain compression, and it makes
 a nicely illustrative example of many of the features we've discussed so far.
@@ -343,8 +433,8 @@ In this example, let's say we have a bass part and a kick drum, and we want to
 duck the bass a little bit every time the kick hits, so the drum cuts through
 the mix a little better. Sidechain compression is the natural way to do this.
 
-To implement sidechain in CSound++, we'll need to use multiplexers, `channel`,
-and of course chains and instruments. Let's see how it's done:
+To implement sidechain compression in CSound++, we'll need to use parallel blocks, `channel`, and of
+course chains and instruments. Let's see how it's done:
 ```
 // Channel mapping
 kick_channel = 1
@@ -353,6 +443,8 @@ bass_channel = 2
 // Compression parameters
 c_thresh = 40
 c_ratio = 3
+c_attack = 0.01
+c_release = 0.1
 
 // Source definitions
 
@@ -373,13 +465,11 @@ instr(kick_channel) = {
 
 // Bass instrument, with sidechain compression triggered by the kick drum
 instr(bass_channel) = {
-    {
+    parallel {
         bass
-    }
-    {
         channel(kick_channel)
     }
-    compress(c_thresh, c_ratio)
+    sidechain_compress(c_thresh, c_thresh, c_ratio, c_attack, c_release)
 }
 ```
 Everything up to and including the instrument definition for the kick drum
@@ -387,27 +477,19 @@ should make perfect sense; we've seen it all before. Things get a little weird
 when we go to define the bass instrument, but again, this is just combining
 features which were discussed above.
 
-First note that we're using a multiplexer; you can tell by the way we have
-defined two consecutive unnamed chains within the outermost chain. Each chain
-is a source: the first just uses the code we've already written for our `bass`
-instrument, while the second outputs audio from the kick drum track.
+First note that we're using a parallel block, which combines two signal pathways, each of which is a
+source: the first just uses the code we've already written for our `bass` instrument, while the
+second outputs audio from the kick drum track.
 
-Once we've got our two sources in parallel, we need to connect their outputs to
-the parallel inputs of a multiplexer, so that we can output a single audio
-signal. In this case, the multiplexer we're using is called `compress`. We've
-seen something called `compress` before, but in a different context. The
-`compress` we know is just a regular effect: it takes one input signal, and
-outputs a compressed signal. But, as you can see here, `compress` can also be
-used as a 2-way multiplexer. When used this way, we get sidechain compression.
-The first input chain is the signal we want to compress; that's our bass in
-this example. The second chain is the signal we're using to trigger the
-compression. The output is the first signal, compressed whenever the second
-signal exceeds the threshold. Two inputs, one output: multiplexer.
-
-You can see from this that the ordinary `compress`-with-one-input, which we've
-been using the whole time, is really just a shorthand way of writing the
-sidechain version, where both the input signal and the trigger signal are the
-same.
+Once we've got our two sources in parallel, we need to connect their outputs to the parallel inputs
+of a component with two inputs and one output, so that we can output a single audio signal. In this
+case, the component we're using is called `sidechain_compress`. This works exactly the same way as
+the one-input-one-output `compress`, except that instead of triggering the compressor with the same
+signal being compressed (which is effectively what `compress` does) `sidechain_compress` triggers
+the compressor based on the second input, but actually compresses the first signal. So the output of
+`channel(kick_channel)` will cause the compressor to activate whenever it gets louder than
+threshold. But the compressor will then start processing the output of `bass`, and the ultimate
+output of the instrument will be the compressed version of `bass`. This is exactly what we wanted.
 
 ## The end
 
